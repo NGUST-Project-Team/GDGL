@@ -40,6 +40,7 @@ del_func
 // IDENTIFIER type need to be CHARACTER 
 say_func
     : IDENTIFIER COLON sentences
+    | STRING COLON sentences
     ;
 
 sentences
@@ -54,7 +55,7 @@ load_func
 
 // IDENTIFIER type need to be IMAGE 
 place_func
-    : PLACE IDENTIFIER TO INTEGER INTEGER
+    : PLACE IDENTIFIER AT INTEGER INTEGER
     ;
 
 // IDENTIFIER type need to be IMAGE 

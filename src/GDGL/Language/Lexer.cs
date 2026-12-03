@@ -16,7 +16,7 @@ public static class Lexer
                     .Or(Character.EqualTo('\t'))
                     .AtLeastOnce()
             )
-            .Match(Span.EqualTo("'s"), TokenType.POSSESSIVE)
+            .Match(Span.EqualToIgnoreCase("'s"), TokenType.POSSESSIVE)
             .Match(QuotedString.CStyle, TokenType.STRING)
             .Match(Numerics.Natural, TokenType.INTEGER)
             .Match(Character.EqualTo(':'), TokenType.COLON)

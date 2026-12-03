@@ -41,3 +41,15 @@ public sealed class AssignmentNode : ASTNode
         Value = value;
     }
 }
+
+public sealed class NameAssignmentNode : ASTNode
+{
+    public string Target { get; }
+    public string Name { get; }
+
+    public NameAssignmentNode(string target, string name)
+    {
+        Target = target;
+        Name = name;
+    }
+}

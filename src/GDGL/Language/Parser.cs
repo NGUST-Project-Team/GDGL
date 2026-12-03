@@ -11,17 +11,35 @@ public class Parser
     // 物件類型
     readonly TokenListParser<TokenType, ObjectType> ObjectTypeParser;
 
+    // 識別字
+    readonly TokenListParser<TokenType, string> IdentifierParser;
+
+    // 字串
+    readonly TokenListParser<TokenType, LiteralNode> StringLiteralParser;
+
+    // 整數
+    readonly TokenListParser<TokenType, LiteralNode> IntegerLiteralParser;
+
     // 資料類型
     readonly TokenListParser<TokenType, LiteralNode> DataTypeParser;
+
+    // 句子
+    readonly TokenListParser<TokenType, LiteralNode[]> Sentences;
+
+    // 跳躍目標
+    readonly TokenListParser<TokenType, string> JumpTargetParser;
 
     // 宣告
     readonly TokenListParser<TokenType, ASTNode> Declaration;
 
+    // 函式
+    readonly TokenListParser<TokenType, ASTNode> Function;
+
     // 賦值
     readonly TokenListParser<TokenType, ASTNode> Assignment;
 
-    // 表達式
-    readonly TokenListParser<TokenType, ASTNode> Expression;
+    // 分支
+    readonly TokenListParser<TokenType, ASTNode> Branch;
 
     // 單一語句
     readonly TokenListParser<TokenType, ASTNode> Statement;
@@ -45,54 +63,180 @@ public class Parser
     {
         ObjectTypeParser =
             Token.EqualTo(TokenType.CHARACTER).Value(ObjectType.Character)
-                .Or(Token.EqualTo(TokenType.IMAGE).Value(ObjectType.Image));
+                .Or(Token.EqualTo(TokenType.IMAGE).Value(ObjectType.Image))
+                .Or(Token.EqualTo(TokenType.PART).Value(ObjectType.Part));
 
-        DataTypeParser =
+        IdentifierParser =
+            Token.EqualTo(TokenType.IDENTIFIER)
+                .Select(token => token.ToStringValue());
+
+        StringLiteralParser =
+            Token.EqualTo(TokenType.STRING)
+                .Apply(QuotedString.CStyle)
+                .Select(text => new LiteralNode(
+                    DataType.String,
+                    text
+                ));
+
+        IntegerLiteralParser =
             Token.EqualTo(TokenType.INTEGER)
                 .Apply(Numerics.IntegerInt32)
-                .Select(n => new LiteralNode(DataType.Integer, n))
-                .Or(
-                    Token.EqualTo(TokenType.STRING)
-                        .Apply(QuotedString.CStyle)
-                        .Select(s => new LiteralNode(DataType.String, s))
-                );
+                .Select(number => new LiteralNode(
+                    DataType.Integer,
+                    number
+                ));
+
+        DataTypeParser =
+            IntegerLiteralParser.Or(StringLiteralParser);
+
+        Sentences = StringLiteralParser.AtLeastOnce();
+
+        JumpTargetParser =
+            Token.EqualTo(TokenType.TO)
+                .IgnoreThen(IdentifierParser);
 
         Declaration =
-            (from objectType in ObjectTypeParser
-             from name in Token.EqualTo(TokenType.IDENTIFIER)
-             select (ASTNode)new DeclarationNode(
-                 objectType,
-                 name.ToStringValue()
-             ));
-
-        Assignment =
             (
-                from target in Token.EqualTo(TokenType.IDENTIFIER)
+                from objectType in ObjectTypeParser
+                from name in IdentifierParser
+                select (ASTNode)new DeclarationNode(
+                    objectType,
+                    name
+                )
+            );
+
+        TokenListParser<TokenType, ASTNode> delete =
+            (
+                from keyword in Token.EqualTo(TokenType.DELETE)
+                from name in IdentifierParser
+                select (ASTNode)new DeleteNode(name)
+            );
+
+        TokenListParser<TokenType, ASTNode> say =
+            (
+                from speaker in IdentifierParser
+                from colon in Token.EqualTo(TokenType.COLON)
+                from arguments in Sentences
+                select (ASTNode)new SayNode(
+                    speaker,
+                    arguments
+                )
+            );
+
+        TokenListParser<TokenType, ASTNode> load =
+            (
+                from keyword in Token.EqualTo(TokenType.LOAD)
+                from name in IdentifierParser
+                from preposition in Token.EqualTo(TokenType.FROM)
+                from source in StringLiteralParser
+                select (ASTNode)new LoadNode(
+                    name,
+                    (string)source.Value
+                )
+            );
+
+        TokenListParser<TokenType, ASTNode> place =
+            (
+                from keyword in Token.EqualTo(TokenType.PLACE)
+                from name in IdentifierParser
+                from preposition in Token.EqualTo(TokenType.AT)
+                from x in IntegerLiteralParser
+                from y in IntegerLiteralParser
+                select (ASTNode)new PlaceNode(
+                    name,
+                    (int)x.Value,
+                    (int)y.Value
+                )
+            );
+
+        TokenListParser<TokenType, ASTNode> display =
+            (
+                from command in
+                    Token.EqualTo(TokenType.SHOW)
+                        .Value(DisplayCommand.Show)
+                        .Or(
+                            Token.EqualTo(TokenType.HIDE)
+                                .Value(DisplayCommand.Hide)
+                        )
+                from target in
+                    IdentifierParser
+                        .Select(name => (string?)name)
+                        .Or(
+                            Token.EqualTo(TokenType.TEXTBAR)
+                                .Select(_ => (string?)null)
+                        )
+                select (ASTNode)new DisplayNode(command, target)
+            );
+
+        Function =
+            delete.Try()
+                .Or(say.Try())
+                .Or(load.Try())
+                .Or(place.Try())
+                .Or(display);
+
+        TokenListParser<TokenType, ASTNode> valueAssignment =
+            (
+                from target in IdentifierParser
                 from possessive in Token.EqualTo(TokenType.POSSESSIVE)
-                from property in Token.EqualTo(TokenType.IDENTIFIER)
+                from property in IdentifierParser
+                from keyword in Token.EqualTo(TokenType.IS)
                 from value in DataTypeParser
                 select (ASTNode)new AssignmentNode(
-                    target.ToStringValue(),
-                    property.ToStringValue(),
+                    target,
+                    property,
                     value
                 )
             );
 
-        Expression =
+        TokenListParser<TokenType, ASTNode> nameAssignment =
             (
-                from speaker in Token.EqualTo(TokenType.IDENTIFIER)
-                from colon in Token.EqualTo(TokenType.COLON)
-                from args in DataTypeParser.AtLeastOnce()
-                select (ASTNode)new SayNode(
-                    speaker.ToStringValue(),
-                    args
+                from target in IdentifierParser
+                from keyword in Token.EqualTo(TokenType.NAMED)
+                from name in StringLiteralParser
+                select (ASTNode)new NameAssignmentNode(
+                    target,
+                    (string)name.Value
                 )
             );
 
+        Assignment =
+            valueAssignment.Try()
+                .Or(nameAssignment);
+
+        TokenListParser<TokenType, ASTNode> jump =
+            (
+                from keyword in Token.EqualTo(TokenType.TO)
+                from target in IdentifierParser
+                select (ASTNode)new JumpNode(target)
+            );
+
+        TokenListParser<TokenType, ChooseOptionNode> chooseOption =
+            (
+                from text in StringLiteralParser
+                from target in JumpTargetParser.OptionalOrDefault(null!)
+                select new ChooseOptionNode(
+                    (string)text.Value,
+                    target
+                )
+            );
+
+        TokenListParser<TokenType, ASTNode> choose =
+            (
+                from keyword in Token.EqualTo(TokenType.CHOOSE)
+                from options in chooseOption.AtLeastOnce()
+                select (ASTNode)new ChooseNode(options)
+            );
+
+        Branch =
+            jump.Try()
+                .Or(choose);
+
         Statement =
             Declaration.Try()
+                .Or(Function.Try())
                 .Or(Assignment.Try())
-                .Or(Expression);
+                .Or(Branch);
 
         NLS = Token.EqualTo(TokenType.NL).AtLeastOnce();
 

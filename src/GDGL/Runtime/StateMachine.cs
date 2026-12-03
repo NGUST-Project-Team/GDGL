@@ -26,6 +26,8 @@ public class StateMachine
 
     public int Count => _statements.Count;
 
+    public IReadOnlyList<ASTNode> Statements => _statements;
+
     public bool HasNext => _position < _statements.Count;
 
     public ASTNode? Current => HasNext
@@ -39,7 +41,9 @@ public class StateMachine
         _statements = statements.ToArray();
         _position = 0;
         _loaded = true;
-        State = ExecutionState.Ready;
+        State = _statements.Count > 0
+            ? ExecutionState.Ready
+            : ExecutionState.Completed;
     }
 
     public ASTNode Advance()
@@ -54,6 +58,54 @@ public class StateMachine
         State = ExecutionState.Running;
 
         return statement;
+    }
+
+    public void JumpTo(int position)
+    {
+        if (position < 0 || position > _statements.Count)
+        {
+            throw new RuntimeException(
+                $"跳躍位置 {position} 超出腳本範圍"
+            );
+        }
+
+        _position = position;
+        State = HasNext
+            ? ExecutionState.Ready
+            : ExecutionState.Completed;
+    }
+
+    public void WaitInput()
+    {
+        State = ExecutionState.WaitInput;
+    }
+
+    public void Resume()
+    {
+        if (!HasNext)
+        {
+            State = ExecutionState.Completed;
+            return;
+        }
+
+        State = ExecutionState.Ready;
+    }
+
+    public void Pause()
+    {
+        if (State == ExecutionState.Running
+            || State == ExecutionState.Ready)
+        {
+            State = ExecutionState.Pause;
+        }
+    }
+
+    public void Continue()
+    {
+        if (State == ExecutionState.Pause)
+        {
+            Resume();
+        }
     }
 
     public void Complete()

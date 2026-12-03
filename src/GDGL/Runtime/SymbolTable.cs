@@ -24,6 +24,8 @@ public class SymbolTable
 
     public IReadOnlyCollection<Symbol> Symbols => _symbols.Values;
 
+    public int Count => _symbols.Count;
+
     public bool Contains(string name)
     {
         return _symbols.ContainsKey(name);
@@ -55,6 +57,11 @@ public class SymbolTable
         _symbols.Add(name, symbol);
 
         return symbol;
+    }
+
+    public bool Remove(string name)
+    {
+        return _symbols.Remove(name);
     }
 
     public void Clear()

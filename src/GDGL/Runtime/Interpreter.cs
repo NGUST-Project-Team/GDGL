@@ -1,9 +1,10 @@
 namespace GDGL.Runtime;
 
+using GDGL.Language;
 using GDGL.Language.AST;
 using GDGL.CommandRegistry;
+
 using Superpower;
-using GDGL.Language;
 using Superpower.Model;
 
 public class Interpreter
@@ -14,18 +15,21 @@ public class Interpreter
     readonly SymbolTable _symbols = new();
     readonly StateMachine _state = new();
     readonly CommandContext _context;
+    readonly Dictionary<string, int> _labels = new(StringComparer.Ordinal);
+
+    ChooseNode? _pendingChoice;
 
     public Interpreter(
         CommandRegistry? registry = null,
         TextWriter? output = null,
-        object? carrier = null)
+        TextReader? input = null)
     {
         if (registry is not null)
         {
             Registry = registry;
         }
 
-        _context = new CommandContext(output, carrier);
+        _context = new CommandContext(output, input);
     }
 
     public SymbolTable Symbols => _symbols;
@@ -34,19 +38,56 @@ public class Interpreter
 
     public CommandContext Context => _context;
 
+    public bool IsWaitingForChoice =>
+        _state.State == ExecutionState.WaitInput
+        && _pendingChoice is not null;
+
+    public IReadOnlyList<ChooseOptionNode>? PendingOptions =>
+        _pendingChoice?.Options;
+
     public void Load(StmtsNode script)
     {
         ArgumentNullException.ThrowIfNull(script);
 
         _symbols.Clear();
+        _labels.Clear();
+        _pendingChoice = null;
+
+        CollectLabels(script.Statements);
+
         _state.Load(script.Statements);
     }
 
     public void LoadFromString(string script)
     {
-        TokenList<TokenType> tokens = tokenizer.Tokenize(script);
-        ASTNode ast = parser.Parse(tokens).Value;
-        LoadFromAST(ast);
+        ArgumentNullException.ThrowIfNull(script);
+
+        Result<TokenList<TokenType>> tokens = tokenizer.TryTokenize(script);
+        if (!tokens.HasValue)
+        {
+            throw new RuntimeException(
+                $"腳本詞法解析失敗：{tokens.FormatErrorMessageFragment()}"
+            );
+        }
+
+        TokenListParserResult<TokenType, StmtsNode> result =
+            parser.Script.TryParse(tokens.Value);
+
+        if (!result.HasValue)
+        {
+            throw new RuntimeException(
+                $"腳本語法解析失敗：{result.FormatErrorMessageFragment()}"
+            );
+        }
+
+        Load(result.Value);
+    }
+
+    public void LoadFromFile(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        LoadFromString(File.ReadAllText(path));
     }
 
     public void LoadFromAST(ASTNode script)
@@ -64,24 +105,25 @@ public class Interpreter
 
     public void Run()
     {
-        if (_state.State == ExecutionState.Idle)
-        {
-            throw new RuntimeException("尚未載入任何腳本");
-        }
+        EnsureRunnable();
 
-        if (_state.State == ExecutionState.Failed)
+        if (_state.State == ExecutionState.WaitInput)
         {
-            throw new RuntimeException("腳本執行失敗，請先重設");
+            return;
         }
 
         try
         {
-            while (_state.HasNext)
+            while (_state.HasNext
+                && _state.State != ExecutionState.WaitInput)
             {
                 Execute(_state.Advance());
             }
 
-            _state.Complete();
+            if (_state.State != ExecutionState.WaitInput)
+            {
+                _state.Complete();
+            }
         }
         catch
         {
@@ -92,14 +134,11 @@ public class Interpreter
 
     public bool Step()
     {
-        if (_state.State == ExecutionState.Idle)
-        {
-            throw new RuntimeException("尚未載入任何腳本");
-        }
+        EnsureRunnable();
 
-        if (_state.State == ExecutionState.Failed)
+        if (_state.State == ExecutionState.WaitInput)
         {
-            throw new RuntimeException("腳本執行失敗，請先重設");
+            throw new RuntimeException("目前正在等待選擇");
         }
 
         if (!_state.HasNext)
@@ -111,6 +150,11 @@ public class Interpreter
         try
         {
             Execute(_state.Advance());
+
+            if (_state.State == ExecutionState.WaitInput)
+            {
+                return true;
+            }
 
             if (!_state.HasNext)
             {
@@ -126,10 +170,86 @@ public class Interpreter
         }
     }
 
+    public void SelectChoice(int index)
+    {
+        if (!IsWaitingForChoice || _pendingChoice is null)
+        {
+            throw new RuntimeException("目前沒有等待中的選擇");
+        }
+
+        if (index < 0 || index >= _pendingChoice.Options.Count)
+        {
+            throw new RuntimeException(
+                $"選項索引 {index} 超出範圍"
+            );
+        }
+
+        ChooseNode choice = _pendingChoice;
+        ChooseOptionNode option = choice.Options[index];
+
+        _pendingChoice = null;
+        _state.Resume();
+
+        if (option.Target is not null)
+        {
+            ApplyJump(option.Target);
+        }
+    }
+
+    public void Pause()
+    {
+        _state.Pause();
+    }
+
+    public void Continue()
+    {
+        _state.Continue();
+    }
+
     public void Reset()
     {
         _symbols.Clear();
+        _pendingChoice = null;
         _state.Reset();
+    }
+
+    void EnsureRunnable()
+    {
+        if (_state.State == ExecutionState.Idle)
+        {
+            throw new RuntimeException("尚未載入任何腳本");
+        }
+
+        if (_state.State == ExecutionState.Failed)
+        {
+            throw new RuntimeException("腳本執行失敗，請先重設");
+        }
+
+        if (_state.State == ExecutionState.Pause)
+        {
+            throw new RuntimeException("腳本已暫停，請先繼續");
+        }
+    }
+
+    void CollectLabels(IReadOnlyList<ASTNode> statements)
+    {
+        for (int i = 0; i < statements.Count; i++)
+        {
+            if (statements[i] is not DeclarationNode declaration
+                || declaration.ObjectType != ObjectType.Part)
+            {
+                continue;
+            }
+
+            if (_labels.ContainsKey(declaration.Name))
+            {
+                throw new RuntimeException(
+                    $"段落 '{declaration.Name}' 已經被宣告過了"
+                );
+            }
+
+            _labels.Add(declaration.Name, i);
+        }
     }
 
     void Execute(ASTNode statement)
@@ -144,8 +264,36 @@ public class Interpreter
                 ExecuteAssignment(assignment);
                 break;
 
+            case NameAssignmentNode nameAssignment:
+                ExecuteNameAssignment(nameAssignment);
+                break;
+
             case SayNode say:
                 ExecuteSay(say);
+                break;
+
+            case DeleteNode delete:
+                ExecuteDelete(delete);
+                break;
+
+            case LoadNode load:
+                ExecuteLoad(load);
+                break;
+
+            case PlaceNode place:
+                ExecutePlace(place);
+                break;
+
+            case DisplayNode display:
+                ExecuteDisplay(display);
+                break;
+
+            case JumpNode jump:
+                ExecuteJump(jump);
+                break;
+
+            case ChooseNode choose:
+                ExecuteChoose(choose);
                 break;
 
             default:
@@ -167,21 +315,25 @@ public class Interpreter
         _symbols.Declare(declaration.Name, declaration.ObjectType);
 
         Dispatch(
-            declaration.ObjectType == ObjectType.Character
-                ? CommandNames.Character
-                : CommandNames.Image,
+            declaration.ObjectType switch
+            {
+                ObjectType.Character => CommandNames.Character,
+                ObjectType.Image => CommandNames.Image,
+                ObjectType.Part => CommandNames.Part,
+                _ => throw new RuntimeException(
+                    $"不支援的物件類型：{declaration.ObjectType}"
+                ),
+            },
             new object?[] { declaration.Name }
         );
     }
 
     void ExecuteAssignment(AssignmentNode assignment)
     {
-        if (!_symbols.TryGet(assignment.Target, out Symbol symbol))
-        {
-            throw new RuntimeException(
-                $"識別字 '{assignment.Target}' 必須先被宣告"
-            );
-        }
+        Symbol symbol = RequireSymbol(
+            assignment.Target,
+            ObjectType.Character
+        );
 
         symbol.Properties[assignment.Property] = assignment.Value.Value;
 
@@ -196,14 +348,28 @@ public class Interpreter
         );
     }
 
+    void ExecuteNameAssignment(NameAssignmentNode assignment)
+    {
+        Symbol symbol = RequireSymbol(
+            assignment.Target,
+            ObjectType.Character
+        );
+
+        symbol.Properties["name"] = assignment.Name;
+
+        Dispatch(
+            CommandNames.Named,
+            new object?[]
+            {
+                assignment.Target,
+                assignment.Name,
+            }
+        );
+    }
+
     void ExecuteSay(SayNode say)
     {
-        if (!_symbols.Contains(say.Speaker))
-        {
-            throw new RuntimeException(
-                $"識別字 '{say.Speaker}' 必須先被宣告"
-            );
-        }
+        RequireSymbol(say.Speaker, ObjectType.Character);
 
         object?[] arguments = new object?[say.Arguments.Count + 1];
 
@@ -217,8 +383,186 @@ public class Interpreter
         Dispatch(CommandNames.Say, arguments);
     }
 
-    void Dispatch(string command, IReadOnlyList<object?> arguments)
+    void ExecuteDelete(DeleteNode delete)
     {
-        Registry?.Execute(command, _context, arguments);
+        Symbol symbol = RequireSymbol(delete.Name);
+
+        if (symbol.Type != ObjectType.Character
+            && symbol.Type != ObjectType.Image)
+        {
+            throw new RuntimeException(
+                $"識別字 '{delete.Name}' 不是 character 或 image，無法刪除"
+            );
+        }
+
+        _symbols.Remove(delete.Name);
+
+        Dispatch(
+            CommandNames.Delete,
+            new object?[] { delete.Name }
+        );
+    }
+
+    void ExecuteLoad(LoadNode load)
+    {
+        RequireSymbol(load.Name, ObjectType.Image);
+
+        Dispatch(
+            CommandNames.Load,
+            new object?[]
+            {
+                load.Name,
+                load.Source,
+            }
+        );
+    }
+
+    void ExecutePlace(PlaceNode place)
+    {
+        RequireSymbol(place.Name, ObjectType.Image);
+
+        Dispatch(
+            CommandNames.Place,
+            new object?[]
+            {
+                place.Name,
+                place.X,
+                place.Y,
+            }
+        );
+    }
+
+    void ExecuteDisplay(DisplayNode display)
+    {
+        string target = display.Target ?? CommandNames.TextBar;
+
+        if (display.Target is not null)
+        {
+            RequireSymbol(display.Target, ObjectType.Image);
+        }
+
+        Dispatch(
+            display.Command == DisplayCommand.Show
+                ? CommandNames.Show
+                : CommandNames.Hide,
+            new object?[] { target }
+        );
+    }
+
+    void ExecuteJump(JumpNode jump)
+    {
+        Dispatch(
+            CommandNames.Jump,
+            new object?[] { jump.Target }
+        );
+
+        ApplyJump(jump.Target);
+    }
+
+    void ExecuteChoose(ChooseNode choose)
+    {
+        foreach (ChooseOptionNode option in choose.Options)
+        {
+            if (option.Target is not null
+                && !_labels.ContainsKey(option.Target))
+            {
+                throw new RuntimeException(
+                    $"找不到段落 '{option.Target}'"
+                );
+            }
+        }
+
+        string[] options = choose.Options
+            .Select(option => option.Text)
+            .ToArray();
+
+        bool registered = Registry.TryGet(
+            CommandNames.Choose,
+            out _
+        );
+
+        object? result = Dispatch(
+            CommandNames.Choose,
+            options.Cast<object?>().ToArray()
+        );
+
+        if (result is null && registered)
+        {
+            _pendingChoice = choose;
+            _state.WaitInput();
+            return;
+        }
+
+        // 若指令集沒有實作 choose，預設選擇第一個選項
+        int selected = result is null
+            ? 0
+            : result is int index
+                ? index
+                : throw new RuntimeException(
+                    $"指令 '{CommandNames.Choose}' 的回傳值必須是選項索引"
+                );
+
+        ApplyChoice(choose, selected);
+    }
+
+    void ApplyChoice(ChooseNode choose, int index)
+    {
+        if (index < 0 || index >= choose.Options.Count)
+        {
+            throw new RuntimeException(
+                $"選項索引 {index} 超出範圍"
+            );
+        }
+
+        ChooseOptionNode option = choose.Options[index];
+
+        if (option.Target is not null)
+        {
+            ApplyJump(option.Target);
+        }
+    }
+
+    void ApplyJump(string target)
+    {
+        if (!_labels.TryGetValue(target, out int position))
+        {
+            throw new RuntimeException(
+                $"找不到段落 '{target}'"
+            );
+        }
+
+        // 跳過 part 宣告本身，避免重複宣告
+        _state.JumpTo(position + 1);
+    }
+
+    Symbol RequireSymbol(string name)
+    {
+        if (!_symbols.TryGet(name, out Symbol symbol))
+        {
+            throw new RuntimeException(
+                $"識別字 '{name}' 必須先被宣告"
+            );
+        }
+
+        return symbol;
+    }
+
+    Symbol RequireSymbol(string name, ObjectType type)
+    {
+        Symbol symbol = RequireSymbol(name);
+
+        if (symbol.Type != type)
+        {
+            throw new RuntimeException(
+                $"識別字 '{name}' 的型別必須是 {type}"
+            );
+        }
+
+        return symbol;
+    }
+
+    object? Dispatch(string command, IReadOnlyList<object?> arguments)
+    {
+        return Registry.Execute(command, _context, arguments);
     }
 }
