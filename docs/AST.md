@@ -40,35 +40,14 @@ flowchart TD
 func
 ```mermaid
 flowchart TD
-    func -->|OR| del_func
     func -->|OR| say_func
+    func -->|OR| del_func
     func -->|OR| load_func
     func -->|OR| place_func
     func -->|OR| display_func
     
     del_func --> DELETE
-    del_func --> ID6["IDENTIFIER"]
-    
-    say_func --> ID2["IDENTIFIER"]
-    say_func --> COLON
-    say_func --> sentences
-    
-    subgraph say_func_stmt_group[" "]
-        ID2
-        COLON
-        sentences
-    end
-    
-    sentences -->|OR| sentences_row
-    sentences -->|OR| STRING1["STRING"]
-    
-    sentences_row --> sentences_row_r["STRING"]
-    sentences_row --> sentences_row_l["sentences"]
-    
-    subgraph sentences_row_group[" "]
-        sentences_row_l
-        sentences_row_r
-    end
+    del_func --> ID0["IDENTIFIER"]
     
     load_func --> LOAD
     load_func --> ID7["IDENTIFIER"]
@@ -97,6 +76,34 @@ flowchart TD
     style display_cmd_group fill:transparent,stroke:transparent
 ```
 
+say_func
+```mermaid
+flowchart TD
+    say_func --> speaker
+    say_func --> COLON
+    say_func --> sentences
+    
+    speaker -->|OR| ID2["IDENTIFIER"]
+    speaker -->|OR| STRING6["STRING"]
+    
+    subgraph say_func_stmt_group[" "]
+        speaker
+        COLON
+        sentences
+    end
+    
+    sentences -->|OR| sentences_row
+    sentences -->|OR| STRING1["STRING"]
+    
+    sentences_row --> sentences_row_r["STRING"]
+    sentences_row --> sentences_row_l["sentences"]
+    
+    subgraph sentences_row_group[" "]
+        sentences_row_l
+        sentences_row_r
+    end
+```
+
 dclr
 ```mermaid
 flowchart TD
@@ -119,32 +126,32 @@ flowchart TD
     assign -->|OR| value_assign
     assign -->|OR| name_assign
     
-    value_assign --> ID0["IDENTIFIER"]
+    value_assign --> ID6["IDENTIFIER"]
     value_assign --> POSSESSIVE
     value_assign --> ID1["IDENTIFIER"]
     value_assign --> IS
-    value_assign --> data_type
+    value_assign --> value_type
     
     name_assign --> ID5["IDENTIFIER"]
     name_assign --> NAMED
     name_assign --> STRING4["STRING"]
 
     subgraph assign_stmt_group[" "]
-        ID0
+        ID6
         POSSESSIVE
         ID1
         IS
-        data_type
+        value_type
     end
     
-    data_type -->|OR| INTEGER
-    data_type -->|OR| STRING
+    value_type -->|OR| expr
+    value_type -->|OR| STRING
     
-    subgraph data_type_group[" "]
-        INTEGER
+    subgraph value_type_group[" "]
+        expr
         STRING
     end
-    style data_type_group fill:transparent,stroke:transparent
+    style value_type_group fill:transparent,stroke:transparent
 ```
 
 branch
@@ -170,4 +177,34 @@ flowchart TD
     
     choose_args --> choose_arg1["choose_arg"]
     choose_args --> choose_args_row1["choose_args_row"]
+```
+
+expr
+```mermaid
+flowchart TD
+    expr -->|OR| primary_expr
+    expr -->|OR| expr_row
+    
+    primary_expr --> |OR| unary_primary_expr
+    primary_expr --> |OR| INTEGER3["INTEGER"]
+    primary_expr --> |OR| paren_expr
+    primary_expr --> |OR| value_ref
+    
+    unary_primary_expr --> MINUS1["MINUS"]
+    unary_primary_expr --> primary_expr2["primary_expr"]
+    
+    paren_expr --> LPAREN
+    paren_expr --> expr1["expr"]
+    paren_expr --> RPAREN
+    
+    expr_row --> primary_expr1["primary_expr"]
+    expr_row --> op
+    expr_row --> expr2["expr"]
+    
+    op -->|OR| PLUS
+    op -->|OR| MINUS
+    
+    value_ref --> ID10["IDENTIFIER"]
+    value_ref --> POSSESSIVE0["POSSESSIVE"]
+    value_ref --> ID11["IDENTIFIER"]
 ```

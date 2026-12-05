@@ -1,3 +1,4 @@
+
 script
     : opt_nls stmts
     ;
@@ -32,12 +33,12 @@ func
     | display_func
     ;
 
-// IDENTIFIER type need to be IMAGE or CHARACTER 
+// IDENTIFIER type need to be IMAGE or CHARACTER
 del_func
     : DELETE IDENTIFIER
     ;
 
-// IDENTIFIER type need to be CHARACTER 
+// IDENTIFIER type need to be CHARACTER
 say_func
     : IDENTIFIER COLON sentences
     | STRING COLON sentences
@@ -48,17 +49,17 @@ sentences
     | STRING
     ;
 
-// IDENTIFIER type need to be IMAGE 
+// IDENTIFIER type need to be IMAGE
 load_func
     : LOAD IDENTIFIER FROM STRING
     ;
 
-// IDENTIFIER type need to be IMAGE 
+// IDENTIFIER type need to be IMAGE
 place_func
-    : PLACE IDENTIFIER AT INTEGER INTEGER
+    : PLACE IDENTIFIER TO INTEGER INTEGER
     ;
 
-// IDENTIFIER type need to be IMAGE 
+// IDENTIFIER type need to be IMAGE
 display_func
     : display_cmd IDENTIFIER
     | display_cmd TEXTBAR
@@ -84,18 +85,18 @@ assign
     | name_assign
     ;
 
-// first IDENTIFIER type need to be CHARACTER 
+// first IDENTIFIER type need to be CHARACTER
 value_assign
-    : IDENTIFIER POSSESSIVE IDENTIFIER IS data_type
+    : IDENTIFIER POSSESSIVE IDENTIFIER IS value_type
     ;
 
-// IDENTIFIER type need to be CHARACTER 
+// IDENTIFIER type need to be CHARACTER
 name_assign
     : IDENTIFIER NAMED STRING
     ;
 
-data_type
-    : INTEGER
+value_type
+    : expr
     | STRING
     ;
 
@@ -125,4 +126,27 @@ choose_arg
 opt_jump
     : jump
     |
+    ;
+
+expr
+    : primary_expr
+    | expr op primary_expr
+    ;
+
+op
+    : PLUS
+    | MINUS
+    ;
+
+primary_expr
+    : MINUS primary_expr
+    | INTEGER
+    | value_ref
+    | LPAREN expr RPAREN
+    ;
+
+// first IDENTIFIER must be CHARACTER
+// second IDENTIFIER must be assignment
+value_ref
+    : IDENTIFIER POSSESSIVE IDENTIFIER
     ;
