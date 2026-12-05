@@ -17,11 +17,13 @@ public class Parser
     // 字串
     readonly TokenListParser<TokenType, LiteralNode> StringLiteralParser;
 
+    readonly TokenListParser<TokenType, int> UIntegerLiteralParser;
+
     // 整數
     readonly TokenListParser<TokenType, LiteralNode> IntegerLiteralParser;
 
     // 資料類型
-    readonly TokenListParser<TokenType, LiteralNode> DataTypeParser;
+    readonly TokenListParser<TokenType, LiteralNode> ValueTypeParser;
 
     // 句子
     readonly TokenListParser<TokenType, LiteralNode[]> Sentences;
@@ -78,15 +80,30 @@ public class Parser
                     text
                 ));
 
-        IntegerLiteralParser =
+        UIntegerLiteralParser =
             Token.EqualTo(TokenType.INTEGER)
-                .Apply(Numerics.IntegerInt32)
-                .Select(number => new LiteralNode(
-                    DataType.Integer,
-                    number
-                ));
+            .Apply(Numerics.IntegerInt32);
 
-        DataTypeParser =
+        IntegerLiteralParser =
+            (
+                from minus in Token.EqualTo(TokenType.MINUS)
+                from number in UIntegerLiteralParser
+                select new LiteralNode(
+                    DataType.Integer,
+                    -number
+                )
+            )
+            .Or(
+                Token.EqualTo(TokenType.INTEGER)
+                    .Apply(Numerics.IntegerInt32)
+                    .Select(number => new LiteralNode(
+                        DataType.Integer,
+                        number
+                    )
+                )
+            );
+
+        ValueTypeParser =
             IntegerLiteralParser.Or(StringLiteralParser);
 
         Sentences = StringLiteralParser.AtLeastOnce();
@@ -181,7 +198,7 @@ public class Parser
                 from possessive in Token.EqualTo(TokenType.POSSESSIVE)
                 from property in IdentifierParser
                 from keyword in Token.EqualTo(TokenType.IS)
-                from value in DataTypeParser
+                from value in ValueTypeParser
                 select (ASTNode)new AssignmentNode(
                     target,
                     property,

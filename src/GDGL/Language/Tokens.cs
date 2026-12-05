@@ -30,6 +30,9 @@ public enum TokenType
     // data type
     STRING,
     INTEGER,
+
+    // expr
+    MINUS,
     
     NL, // new line
 }
