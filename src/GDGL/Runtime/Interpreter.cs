@@ -107,20 +107,17 @@ public class Interpreter
     {
         EnsureRunnable();
 
-        if (_state.State == ExecutionState.WaitInput)
-        {
-            return;
-        }
-
         try
         {
             while (_state.HasNext
-                && _state.State != ExecutionState.WaitInput)
+                && _state.State != ExecutionState.WaitInput
+                && _state.State != ExecutionState.Pause)
             {
                 Execute(_state.Advance());
             }
 
-            if (_state.State != ExecutionState.WaitInput)
+            if (_state.State != ExecutionState.WaitInput
+                && _state.State != ExecutionState.Pause)
             {
                 _state.Complete();
             }
