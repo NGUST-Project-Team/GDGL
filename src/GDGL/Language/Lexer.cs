@@ -16,6 +16,8 @@ public static class Lexer
                     .Or(Character.EqualTo('\t'))
                     .AtLeastOnce()
             )
+            // ignore single-line and trailing comments (// ...) while keeping new line
+            .Ignore(Comment.CPlusPlusStyle)
             .Match(Span.EqualTo('-'), TokenType.MINUS)
             .Match(Span.EqualToIgnoreCase("'s"), TokenType.POSSESSIVE)
             .Match(QuotedString.CStyle, TokenType.STRING)
