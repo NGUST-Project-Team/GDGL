@@ -40,6 +40,10 @@ public class Parser
     // 賦值
     readonly TokenListParser<TokenType, ASTNode> Assignment;
 
+    //運算式
+    readonly TokenListParser<TokenType, ASTNode> ExprParser; 
+    readonly TokenListParser<TokenType, ASTNode> ParenExprParser; //()
+
     // 分支
     readonly TokenListParser<TokenType, ASTNode> Branch;
 
@@ -105,7 +109,57 @@ public class Parser
 
         ValueTypeParser =
             IntegerLiteralParser.Or(StringLiteralParser);
+        
+        var Add = 
+            Token.EqualTo(TokenType.PLUS)
+                    .Select(_ => OPType.Add)
+                .Or(
+                    Token.EqualTo(TokenType.MINUS)
+                    .Select(_ => OPType.Sub)
+                );
+        var Mul =
+            Token.EqualTo(TokenType.MULTIPLE)
+                    .Select(_ => OPType.Mul)
+                .Or(
+                    Token.EqualTo(TokenType.DIVIDE)
+                    .Select(_ => OPType.Div)
+                );
+        ParenExprParser = 
+            from _ in Token.EqualTo(TokenType.LParen)
+            from expr in Superpower.Parse.Ref(() => ExprParser)
+            from __ in Token.EqualTo(TokenType.RParen)
+            select expr;
 
+        var Identifier = 
+            (
+                from target in IdentifierParser
+                from possessive in Token.EqualTo(TokenType.POSSESSIVE)
+                from property in IdentifierParser
+                select (ASTNode)new VariableParser(target, property)
+            );
+
+        var primaryExpr =
+            ValueTypeParser
+                .Select(x => (ASTNode)x)
+                .Or(Identifier)
+                .Or(ParenExprParser);
+
+        var Term =
+            Superpower.Parse.Chain(
+                Mul,
+                primaryExpr,
+                (op, left, right) =>
+                    (ASTNode)new OPNode(op, left, right)
+            );
+
+        ExprParser =
+            Superpower.Parse.Chain(
+                Add,
+                Term,
+                (op, left, right) =>
+                    (ASTNode)new OPNode(op, left, right)
+            );
+        
         Sentences = StringLiteralParser.AtLeastOnce();
 
         JumpTargetParser =

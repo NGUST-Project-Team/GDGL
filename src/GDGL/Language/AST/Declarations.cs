@@ -13,6 +13,14 @@ public enum DataType
     String,
 }
 
+public enum OPType
+{
+    Add,
+    Sub,
+    Mul,
+    Div
+}
+
 public sealed class DeclarationNode : ASTNode
 {
     public ObjectType ObjectType { get; }

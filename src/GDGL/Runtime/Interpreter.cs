@@ -293,6 +293,11 @@ public class Interpreter
                 ExecuteChoose(choose);
                 break;
 
+            case OPNode oP:
+                _heap.Clear();
+                ExecuteOP(oP);
+                break;
+
             default:
                 throw new RuntimeException(
                     $"不支援的 AST 節點：{statement.GetType().Name}"
@@ -502,6 +507,84 @@ public class Interpreter
         ApplyChoice(choose, selected);
     }
 
+    readonly Stack<object?> _heap = new();
+    void ExecuteOP(OPNode op)
+    {
+        ApplyOP(op.Left);
+        ApplyOP(op.Right);
+
+        var right = _heap.Pop();
+        var left = _heap.Pop();
+
+        if(right is string || left is string)
+            StringCalculate(op.Type, left?.ToString(), right?.ToString());
+        else if(left is int l && right is int r)
+            IntCalculate(op.Type, l, r);
+        else
+            throw new RuntimeException(
+                $"Not Define Action: {left?.GetType()} {op.Type} {right?.GetType()}" //不知道該寫什麼
+            );
+    }
+    void ApplyOP(ASTNode node)
+    {
+        //object? cache = null;
+        switch(node)
+        {
+            case LiteralNode literal:
+                _heap.Push(literal.Value);
+                break;
+            case VariableParser variable:
+                var symbol = RequireSymbol(variable.Master);
+                if(!symbol.Properties.TryGetValue(variable.Name, out object? value))
+                    throw new RuntimeException(
+                        $"物件 {symbol.Name} 未宣告 {variable.Name}" 
+                    );
+                else _heap.Push(value);
+                break;
+            case OPNode op:
+                Execute(op);
+                break;
+            default:
+                throw new RuntimeException(
+                    $"Unsupported AST node: {node.GetType().Name}" //不知道該寫什麼
+                );
+        }
+    }
+    void StringCalculate(OPType oP, string? left, string? right)
+    {
+        switch(oP)
+        {
+            case OPType.Add:
+                _heap.Push(left+right);
+                break;
+            default:
+                throw new RuntimeException(
+                    $"String not Action: {oP}" //不知道該寫什麼
+                );
+        }
+    }
+    void IntCalculate(OPType oP, int left, int right)
+    {
+        switch(oP)
+        {
+            case OPType.Add:
+                _heap.Push(left+right);
+                break;
+            case OPType.Sub:
+                _heap.Push(left-right);
+                break;
+            /*case OPType.Mul:
+                heap.Push(left*right);
+                break;
+            case OPType.Div:
+                heap.Push(left/right);
+                break;*/
+            default:
+                throw new RuntimeException(
+                    $"Int not Action: {oP}" //不知道該寫什麼
+                );
+        }
+    }
     void ApplyChoice(ChooseNode choose, int index)
     {
         if (index < 0 || index >= choose.Options.Count)
