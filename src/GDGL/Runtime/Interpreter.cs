@@ -293,9 +293,9 @@ public class Interpreter
                 ExecuteChoose(choose);
                 break;
 
-            case OPNode oP:
-                _expr_heap.Clear();
-                ExecuteOP(oP);
+            case ExprNode expr:
+                //_expr_heap.Clear();
+                ExecuteExpr(expr);
                 break;
 
             default:
@@ -333,19 +333,19 @@ public class Interpreter
     void ExecuteAssignment(AssignmentNode assignment)
     {
         Symbol symbol = RequireSymbol(
-            assignment.Target,
+            assignment.Target.Target,
             ObjectType.Character
         );
 
-        symbol.Properties[assignment.Property] = assignment.Value.Value;
+        symbol.Properties[assignment.Target.Property] = ExecuteExpr(assignment.Value);
 
         Dispatch(
             CommandNames.Set,
             new object?[]
             {
-                assignment.Target,
-                assignment.Property,
-                assignment.Value.Value,
+                assignment.Target.Target,
+                assignment.Target.Property,
+                symbol.Properties[assignment.Target.Property],
             }
         );
     }
@@ -507,72 +507,87 @@ public class Interpreter
         ApplyChoice(choose, selected);
     }
 
-    readonly Stack<object?> _expr_heap = new();
-    void ExecuteOP(OPNode op)
+    //readonly Stack<object?> _expr_heap = new();
+    object ExecuteExpr(ExprNode expr)
     {
-        ApplyOP(op.Left);
-        ApplyOP(op.Right);
-
-        var right = _expr_heap.Pop();
-        var left = _expr_heap.Pop();
-
-        if(right is string || left is string)
-            StringCalculate(op.Type, left?.ToString(), right?.ToString());
-        else if(left is int l && right is int r)
-            IntCalculate(op.Type, l, r);
-        else
-            throw new RuntimeException(
-                $"Not Define Action: {left?.GetType()} {op.Type} {right?.GetType()}" //不知道該寫什麼
-            );
-    }
-    void ApplyOP(ASTNode node)
-    {
-        //object? cache = null;
-        switch(node)
+        switch(expr)
         {
-            case LiteralNode literal:
-                _expr_heap.Push(literal.Value);
-                break;
-            case VariableParser variable:
-                var symbol = RequireSymbol(variable.Master);
-                if(!symbol.Properties.TryGetValue(variable.Name, out object? value))
-                    throw new RuntimeException(
-                        $"物件 {symbol.Name} 未宣告 {variable.Name}" 
-                    );
-                else _expr_heap.Push(value);
-                break;
-            case OPNode op:
-                Execute(op);
-                break;
+            case BinaryExprNode binary:
+                return ApplyExpr(
+                    binary.Type,
+                    ExecuteExpr(binary.Left),
+                    ApplyExprSingleValue(binary.Right)
+                );
+            case SingleExprNode single:
+                return ApplyExprSingleValue(single);
             default:
                 throw new RuntimeException(
-                    $"Unsupported AST node: {node.GetType().Name}" //不知道該寫什麼
+                    $"{expr.GetType()}是違法型別"
                 );
         }
     }
-    void StringCalculate(OPType oP, string? left, string? right)
+    object ApplyExpr(OPType oP, object left, object right)
+    {
+        if(left is string || right is string)
+            return StringCalculate(oP, left.ToString(), right.ToString());
+        else if(left is int l && right is int r)
+            return IntCalculate(oP, l, r);
+        throw new RuntimeException(
+            $"{left.GetType()} 或 {right.GetType()} 有違法型別"
+        );
+    }
+    object ApplySign(bool possitive, object value)
+    {
+        if(value is int INT)
+            return possitive? INT: -INT;
+        throw new RuntimeException(
+            $"不能對 {value.GetType()} 進行正負附值"
+        );
+    }
+    object ApplyExprSingleValue(SingleExprNode single)
+    {
+        switch(single.Value)
+        {
+            case VariableNode variable: 
+                return ApplySign(
+                        single.Possitive,
+                        RequireSymbol(variable.Target)?.Properties[variable.Property]
+                        ?? throw new RuntimeException(
+                            $"變數 {variable.Target} 未宣告 {variable.Property}"
+                        )
+                    );
+            case LiteralNode literal:
+                return ApplySign(single.Possitive, literal.Value);
+            case SingleExprNode node:
+                return ApplySign(single.Possitive, ApplyExprSingleValue(node));
+            case BinaryExprNode binary:
+                return ApplySign(single.Possitive, ExecuteExpr(binary));
+            default:
+                throw new RuntimeException(
+                    $"{single.Value.GetType()} 不是合法型別"
+                );
+        }
+    }
+    object StringCalculate(OPType oP, string? left, string? right)
     {
         switch(oP)
         {
             case OPType.Add:
-                _expr_heap.Push(left+right);
-                break;
+                return left + right;
             default:
                 throw new RuntimeException(
                     $"String not Action: {oP}" //不知道該寫什麼
                 );
         }
     }
-    void IntCalculate(OPType oP, int left, int right)
+    object IntCalculate(OPType oP, int left, int right)
     {
         switch(oP)
         {
             case OPType.Add:
-                _expr_heap.Push(left+right);
-                break;
+                return left + right;
             case OPType.Sub:
-                _expr_heap.Push(left-right);
-                break;
+                return left - right;
             /*case OPType.Mul:
                 heap.Push(left*right);
                 break;

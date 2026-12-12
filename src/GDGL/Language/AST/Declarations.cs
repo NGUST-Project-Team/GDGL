@@ -35,17 +35,16 @@ public sealed class DeclarationNode : ASTNode
 
 public sealed class AssignmentNode : ASTNode
 {
-    public string Target { get; }
-    public string Property { get; }
-    public LiteralNode Value { get; }
+    /*public string Target { get; }
+    public string Property { get; }*/
+    public VariableNode Target { get; }
+    public ExprNode Value { get; }
 
     public AssignmentNode(
-        string target,
-        string property,
-        LiteralNode value)
+        VariableNode target,
+        ExprNode value)
     {
         Target = target;
-        Property = property;
         Value = value;
     }
 }

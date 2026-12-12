@@ -1,7 +1,7 @@
 using System.Reflection.Emit;
+using GDGL.Runtime;
 
 namespace GDGL.Language.AST;
-
 public sealed class LiteralNode : ASTNode
 {
     public DataType Type { get; }
@@ -13,26 +13,48 @@ public sealed class LiteralNode : ASTNode
         Value = value;
     }
 }
-public sealed class OPNode : ASTNode
+public sealed class VariableNode : ASTNode
 {
+    public string Target { get; }
+    public string Property { get; }
+    public VariableNode(string target, string property)
+    {
+        Target = target;
+        Property = property;
+    }
+}
+public abstract class ExprNode : ASTNode;
+/*public sealed class UnsignSingalExprNode : ExprNode;*/
+public sealed class SingleExprNode : ExprNode
+{
+    public bool Possitive { get; }
+    public ASTNode Value { get; }
+    public SingleExprNode(bool possitive, ASTNode value)
+    {
+        switch(value)
+        {
+            case VariableNode: case ExprNode: case LiteralNode:
+                break;
+            default:
+                throw new ArgumentException(
+                    "腳本根節點必須是 VariableNode 或 ExprNode 或 LiteralNode",
+                    nameof(value)
+                );
+        }
+        Possitive = possitive;
+        Value = value;
+    }
+}
+public sealed class BinaryExprNode : ExprNode
+{
+    public SingleExprNode Right { get; }
     public OPType Type { get; }
-    public ASTNode Left { get; }
-    public ASTNode Right { get; }
-    public OPNode(OPType type, ASTNode left, ASTNode right)
+    public ExprNode Left { get; }
+    public BinaryExprNode(OPType type, SingleExprNode right, ExprNode left)
     {
         Type = type;
         Left = left;
         Right = right;
-    }
-}
-public sealed class VariableParser : ASTNode
-{
-    public string Master { get; }
-    public string Name { get; }
-    public VariableParser(string master, string name)
-    {
-        Master = master;
-        Name = name;
     }
 }
 public sealed class SayNode : ASTNode
