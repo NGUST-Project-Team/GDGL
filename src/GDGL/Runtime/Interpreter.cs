@@ -357,14 +357,14 @@ public class Interpreter
             ObjectType.Character
         );
 
-        symbol.Properties["name"] = assignment.Name;
+        symbol.Properties["name"] = ExecuteExpr(assignment.Name).ToString();
 
         Dispatch(
             CommandNames.Named,
             new object?[]
             {
                 assignment.Target,
-                assignment.Name,
+                symbol.Properties["name"]
             }
         );
     }

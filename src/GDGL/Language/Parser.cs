@@ -284,10 +284,10 @@ public class Parser
             (
                 from target in IdentifierParser
                 from keyword in Token.EqualTo(TokenType.NAMED)
-                from name in StringLiteralParser
+                from name in ExprParser
                 select (ASTNode)new NameAssignmentNode(
                     target,
-                    (string)name.Value
+                    name
                 )
             );
 

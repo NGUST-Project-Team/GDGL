@@ -52,9 +52,9 @@ public sealed class AssignmentNode : ASTNode
 public sealed class NameAssignmentNode : ASTNode
 {
     public string Target { get; }
-    public string Name { get; }
+    public ExprNode Name { get; }
 
-    public NameAssignmentNode(string target, string name)
+    public NameAssignmentNode(string target, ExprNode name)
     {
         Target = target;
         Name = name;
