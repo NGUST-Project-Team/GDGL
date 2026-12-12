@@ -294,7 +294,7 @@ public class Interpreter
                 break;
 
             case OPNode oP:
-                _heap.Clear();
+                _expr_heap.Clear();
                 ExecuteOP(oP);
                 break;
 
@@ -507,14 +507,14 @@ public class Interpreter
         ApplyChoice(choose, selected);
     }
 
-    readonly Stack<object?> _heap = new();
+    readonly Stack<object?> _expr_heap = new();
     void ExecuteOP(OPNode op)
     {
         ApplyOP(op.Left);
         ApplyOP(op.Right);
 
-        var right = _heap.Pop();
-        var left = _heap.Pop();
+        var right = _expr_heap.Pop();
+        var left = _expr_heap.Pop();
 
         if(right is string || left is string)
             StringCalculate(op.Type, left?.ToString(), right?.ToString());
@@ -531,7 +531,7 @@ public class Interpreter
         switch(node)
         {
             case LiteralNode literal:
-                _heap.Push(literal.Value);
+                _expr_heap.Push(literal.Value);
                 break;
             case VariableParser variable:
                 var symbol = RequireSymbol(variable.Master);
@@ -539,7 +539,7 @@ public class Interpreter
                     throw new RuntimeException(
                         $"物件 {symbol.Name} 未宣告 {variable.Name}" 
                     );
-                else _heap.Push(value);
+                else _expr_heap.Push(value);
                 break;
             case OPNode op:
                 Execute(op);
@@ -555,7 +555,7 @@ public class Interpreter
         switch(oP)
         {
             case OPType.Add:
-                _heap.Push(left+right);
+                _expr_heap.Push(left+right);
                 break;
             default:
                 throw new RuntimeException(
@@ -568,10 +568,10 @@ public class Interpreter
         switch(oP)
         {
             case OPType.Add:
-                _heap.Push(left+right);
+                _expr_heap.Push(left+right);
                 break;
             case OPType.Sub:
-                _heap.Push(left-right);
+                _expr_heap.Push(left-right);
                 break;
             /*case OPType.Mul:
                 heap.Push(left*right);
