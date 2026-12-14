@@ -538,8 +538,10 @@ public class Interpreter
     }
     object ApplySign(bool possitive, object value)
     {
+        if(possitive)
+            return value;
         if(value is int INT)
-            return possitive? INT: -INT;
+            return -INT;
         throw new RuntimeException(
             $"不能對 {value.GetType()} 進行正負附值"
         );
