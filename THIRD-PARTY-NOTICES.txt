@@ -1,0 +1,25 @@
+GDGL
+Copyright 2026 NGUST-Project-Team
+
+This product is licensed under the Apache License, Version 2.0.
+See the LICENSE file for the full license text.
+
+Third-Party Notices
+===================
+
+Runtime Dependencies
+--------------------
+Superpower 3.2.1
+  Authors: Datalust, Superpower Contributors, Sprache Contributors
+  Licensed under the Apache License, Version 2.0.
+  Project: https://github.com/datalust/superpower
+
+Development / Test Dependencies (not redistributed with the package)
+-------------------------------------------------------------------
+xunit 2.5.3 - Apache-2.0 - https://github.com/xunit/xunit
+xunit.runner.visualstudio 2.5.3 - Apache-2.0 - https://github.com/xunit/visualstudio.xunit
+coverlet.collector 6.0.0 - MIT - https://github.com/coverlet-coverage/coverlet
+Microsoft.NET.Test.Sdk 17.8.0 - MIT - https://github.com/microsoft/vstest
+Newtonsoft.Json 13.0.1 - MIT - https://github.com/JamesNK/Newtonsoft.Json
+NuGet.Frameworks 6.5.0 - Apache-2.0 - https://github.com/NuGet/NuGet.Client
+(including transitive dependencies)

@@ -1,5 +1,5 @@
-[中文](docs/README_TW.md)
-[文言華夏](docs/README_WY.md)
+[中文](https://github.com/NGUST-Project-Team/GDGL/blob/main/docs/README_TW.md)
+[文言華夏](https://github.com/NGUST-Project-Team/GDGL/blob/main/docs/README_WY.md)
 
 # Godot GalGame Language
 AKA GDG Language or GDGL
@@ -21,7 +21,7 @@ Include state machine, symbol table and the interpreter
 
 Transfer the ASTNode to command and arguments
 
-Then find the implementation function of this command in ConmandRegistry
+Then find the implementation function of this command in CommandRegistry
 
 ### GDGL.Language
 Define the token and AST
@@ -41,3 +41,7 @@ And you can register your command implementation here
 
 ### GDGL.CommandSet
 Implementation of commands
+
+## License
+This project is licensed under the Apache License 2.0. See [LICENSE](https://github.com/NGUST-Project-Team/GDGL/blob/main/LICENSE) for details.
+Third-party notices are listed in [THIRD-PARTY-NOTICES.txt](https://github.com/NGUST-Project-Team/GDGL/blob/main/THIRD-PARTY-NOTICES.txt).
