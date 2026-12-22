@@ -11,6 +11,8 @@
 
 籍錄自作之令集至 `CommandRegistry` 方行
 
+望君觀其[津梁](https://gdgl.alus.tw/zh-tw/)而習之
+
 ## 輯構（Project Composition）
 
 ### GDGL.Runtime

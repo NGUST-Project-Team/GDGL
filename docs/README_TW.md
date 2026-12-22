@@ -11,6 +11,8 @@
 
 只要將自行實作的指令註冊至 `CommandRegistry` 即可
 
+詳細教學請到[官網](https://gdgl.alus.tw/zh-tw/)查看
+
 ## 專案組成（Project Composition）
 
 ### GDGL.Runtime

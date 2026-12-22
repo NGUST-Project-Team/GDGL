@@ -14,6 +14,8 @@ So you can implement your own command set and not use our command set
 
 Then register it in CommandRegistry
 
+Read our [tutorial](https://gdgl.alus.tw/en/) for more
+
 ## Project Composition
 
 ### GDGL.Runtime
