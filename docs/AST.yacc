@@ -129,7 +129,7 @@ opt_jump
     ;
 
 expr
-    : primary_expr
+    : unary_expr
     | expr op primary_expr
     ;
 
@@ -138,9 +138,12 @@ op
     | MINUS
     ;
 
+unary_expr
+    : primary_expr
+    | MINUS primary_expr
+
 primary_expr
-    : MINUS primary_expr
-    | INTEGER
+    : INTEGER
     | value_ref
     | LPAREN expr RPAREN
     ;
