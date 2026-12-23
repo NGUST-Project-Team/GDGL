@@ -29,9 +29,10 @@ public class RuntimeTests
     {
         string input = """
             
+            // comment
             character ming
             
-            ming's value is 0
+            ming's value is 0 // comment
 
 
             ming named "小明"
@@ -56,7 +57,9 @@ public class RuntimeTests
 
             part part_a
 
-            choose "a" to part_b "b" to part_c
+            choose "a" to part_b \ // comment
+                   "b" to part_c \
+                   "c"
             
             part part_b
 

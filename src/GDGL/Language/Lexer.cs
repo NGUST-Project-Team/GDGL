@@ -18,6 +18,7 @@ public static class Lexer
             )
             // ignore single-line and trailing comments (// ...) while keeping new line
             .Ignore(Comment.CPlusPlusStyle)
+            .Ignore(ExplicitLineContinuation())
             .Match(Span.EqualTo('-'), TokenType.MINUS)
             .Match(Span.EqualToIgnoreCase("'s"), TokenType.POSSESSIVE)
             .Match(QuotedString.CStyle, TokenType.STRING)
@@ -62,5 +63,22 @@ public static class Lexer
                     )
                 )
         );
+    }
+
+    static TextParser<TextSpan> ExplicitLineContinuation()
+    {
+        var horizontalSpace =
+            Character.EqualTo(' ').Or(Character.EqualTo('\t')).Many();
+
+        var newline =
+            Span.EqualTo("\r\n").Try()
+                .Or(Span.EqualTo("\n"))
+                .Or(Span.EqualTo("\r"));
+
+        return Span.EqualTo("\\")
+            .IgnoreThen(horizontalSpace)
+            .IgnoreThen(Comment.CPlusPlusStyle.Many())
+            .IgnoreThen(horizontalSpace)
+            .IgnoreThen(newline);
     }
 }
