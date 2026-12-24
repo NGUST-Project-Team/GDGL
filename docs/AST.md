@@ -182,24 +182,26 @@ flowchart TD
 expr
 ```mermaid
 flowchart TD
-    expr -->|OR| primary_expr
+    expr -->|OR| unary_expr
     expr -->|OR| expr_row
     
-    primary_expr --> |OR| unary_primary_expr
+    unary_expr -->|OR| primary_expr
+    unary_expr -->|OR| minus_primary_expr
+    
+    minus_primary_expr --> MINUS1["MINUS"]
+    minus_primary_expr --> primary_expr2["primary_expr"]
+    
     primary_expr --> |OR| INTEGER3["INTEGER"]
     primary_expr --> |OR| paren_expr
     primary_expr --> |OR| value_ref
-    
-    unary_primary_expr --> MINUS1["MINUS"]
-    unary_primary_expr --> primary_expr2["primary_expr"]
     
     paren_expr --> LPAREN
     paren_expr --> expr1["expr"]
     paren_expr --> RPAREN
     
-    expr_row --> primary_expr1["primary_expr"]
-    expr_row --> op
     expr_row --> expr2["expr"]
+    expr_row --> op
+    expr_row --> primary_expr1["primary_expr"]
     
     op -->|OR| PLUS
     op -->|OR| MINUS

@@ -1,0 +1,97 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  publish:
+    name: Publish to NuGet
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    environment:
+      name: nuget-production
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+
+      - name: Resolve Version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag '${GITHUB_REF_NAME}' is not a valid version tag (expected vX.Y.Z)"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Restore
+        run: dotnet restore GDGL.slnx --locked-mode
+
+      - name: Build
+        run: dotnet build GDGL.slnx -c Release --no-restore -warnaserror -p:Version="$VERSION"
+
+      - name: Test
+        run: >
+          dotnet test GDGL.slnx
+          -c Release
+          --no-build
+          --logger trx
+          --results-directory TestResults
+
+      - name: Upload Test Results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-test-results
+          path: TestResults/**
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Pack
+        run: >
+          dotnet pack src/GDGL/GDGL.csproj
+          -c Release
+          --no-build
+          --no-restore
+          -p:Version="$VERSION"
+          -o ./bin/nuget
+
+      - name: Verify Package
+        run: test -f "./bin/nuget/GDGL.${VERSION}.nupkg"
+
+      - name: NuGet Login
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push to NuGet
+        run: >
+          dotnet nuget push "./bin/nuget/GDGL.${VERSION}.nupkg"
+          --api-key "${{ steps.login.outputs.NUGET_API_KEY }}"
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate
