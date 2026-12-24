@@ -31,7 +31,7 @@ public class RuntimeTests
             
             character ming
             
-            ming's value is 0
+            ming's value is 0 + 5
 
 
             ming named "小明"

@@ -17,6 +17,7 @@ public static class Lexer
                     .AtLeastOnce()
             )
             .Match(Span.EqualTo('-'), TokenType.MINUS)
+            .Match(Span.EqualTo('+'), TokenType.PLUS)
             .Match(Span.EqualToIgnoreCase("'s"), TokenType.POSSESSIVE)
             .Match(QuotedString.CStyle, TokenType.STRING)
             .Match(Numerics.Natural, TokenType.INTEGER)
