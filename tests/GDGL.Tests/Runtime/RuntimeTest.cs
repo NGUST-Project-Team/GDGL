@@ -8,7 +8,7 @@
 // Use Logger.WriteLine for print information
 //
 
-namespace GDGL.Tests.Language;
+namespace GDGL.Tests.Runtime;
 
 using GDGL.CommandSet;
 using GDGL.Runtime;
