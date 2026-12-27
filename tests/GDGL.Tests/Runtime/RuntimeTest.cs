@@ -30,7 +30,7 @@ public class RuntimeTests
         string input = """
             
             character ming
-            ming's value is 0
+            ming's value is 0-(-10)
 
 
             ming named "小明"

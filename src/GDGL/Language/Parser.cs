@@ -89,27 +89,13 @@ public class Parser
             .Apply(Numerics.IntegerInt32);
 
         IntegerLiteralParser =
-            (
-                from minus in Token.EqualTo(TokenType.MINUS)
-                from number in UIntegerLiteralParser
-                select new LiteralNode(
+            Token.EqualTo(TokenType.INTEGER)
+                .Apply(Numerics.IntegerInt32)
+                .Select(number => new LiteralNode(
                     DataType.Integer,
-                    -number
-                )
-            )
-            .Or(
-                Token.EqualTo(TokenType.INTEGER)
-                    .Apply(Numerics.IntegerInt32)
-                    .Select(number => new LiteralNode(
-                        DataType.Integer,
-                        number
-                    )
-                )
-            );
-/*
-        ValueTypeParser =
-            IntegerLiteralParser.Or(StringLiteralParser);
-        */
+                    number
+                ));
+
         var Add = 
             Token.EqualTo(TokenType.PLUS)
                     .Select(_ => OPType.Add)
@@ -117,13 +103,7 @@ public class Parser
                     Token.EqualTo(TokenType.MINUS)
                     .Select(_ => OPType.Sub)
                 );
-        /*var Mul =
-            Token.EqualTo(TokenType.MULTIPLE)
-                    .Select(_ => OPType.Mul)
-                .Or(
-                    Token.EqualTo(TokenType.DIVIDE)
-                    .Select(_ => OPType.Div)
-                );*/
+
         var Unary =
             Token.EqualTo(TokenType.PLUS)
                 .Select(_ => true)
@@ -151,10 +131,10 @@ public class Parser
             );
 
         var primaryExpr =
-            IntegerLiteralParser//.Or(StringLiteralParser)
-                .Select(x => (ExprNode)new SingleExprNode(true, x))
-                .Or(valueRefParser.Select(x => (ExprNode)new SingleExprNode(true, x)))
-                .Or(ParenExprParser.Select(x => (ExprNode)new SingleExprNode(true, x)));
+            IntegerLiteralParser
+                .Select(x => new SingleExprNode(true, x))
+                .Or(valueRefParser.Select(x => new SingleExprNode(true, x)))
+                .Or(ParenExprParser.Select(x => new SingleExprNode(true, x)));
 
         var UnaryExpr =
             from op in Unary.Optional()
@@ -169,7 +149,7 @@ public class Parser
        ExprParser =
             from first in UnaryExpr
             from rest in (from op in Add
-                        from right in UnaryExpr
+                        from right in primaryExpr
                         select (op, right)).Many()
             select rest.Aggregate(
                 (ExprNode)first,
@@ -177,16 +157,6 @@ public class Parser
                     new BinaryExprNode(item.op, left, item.right)
             );
 
-        /*ExprParser =
-            from first in Term
-            from rest in (from op in Add
-                        from right in Term
-                        select (op, right)).Many()
-            select rest.Aggregate(
-                first,
-                (left, item) =>
-                    new BinaryExprNode(item.op, item.right, left)
-            );*/
         
         Sentences = StringLiteralParser.AtLeastOnce();
 

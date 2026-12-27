@@ -34,8 +34,6 @@ public enum TokenType
     // expr
     PLUS,
     MINUS,
-    MULTIPLE,
-    DIVIDE,
 
     // ()
     LPAREN,
