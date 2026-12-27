@@ -27,7 +27,7 @@ public abstract class ExprNode : ASTNode;
 /*public sealed class UnsignSingalExprNode : ExprNode;*/
 public sealed class SingleExprNode : ExprNode
 {
-    public bool Possitive { get; }
+    public bool Positive { get; }
     public ASTNode Value { get; }
     public SingleExprNode(bool possitive, ASTNode value)
     {
@@ -41,16 +41,17 @@ public sealed class SingleExprNode : ExprNode
                     nameof(value)
                 );
         }
-        Possitive = possitive;
+        Positive = possitive;
         Value = value;
     }
 }
 public sealed class BinaryExprNode : ExprNode
 {
-    public SingleExprNode Right { get; }
-    public OPType Type { get; }
     public ExprNode Left { get; }
-    public BinaryExprNode(OPType type, SingleExprNode right, ExprNode left)
+    public OPType Type { get; }
+    public SingleExprNode Right { get; }
+    
+    public BinaryExprNode(OPType type, ExprNode left, SingleExprNode right)
     {
         Type = type;
         Left = left;

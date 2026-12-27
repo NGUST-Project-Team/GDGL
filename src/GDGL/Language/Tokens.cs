@@ -38,8 +38,8 @@ public enum TokenType
     DIVIDE,
 
     // ()
-    LParen,
-    RParen,
+    LPAREN,
+    RPAREN,
     
     NL, // new line
 }

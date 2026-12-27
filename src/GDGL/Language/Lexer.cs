@@ -19,6 +19,8 @@ public static class Lexer
             // ignore single-line and trailing comments (// ...) while keeping new line
             .Ignore(Comment.CPlusPlusStyle)
             .Ignore(ExplicitLineContinuation())
+            .Match(Span.EqualTo('('), TokenType.LPAREN)
+            .Match(Span.EqualTo(')'), TokenType.RPAREN)
             .Match(Span.EqualTo('-'), TokenType.MINUS)
             .Match(Span.EqualTo('+'), TokenType.PLUS)
             .Match(Span.EqualToIgnoreCase("'s"), TokenType.POSSESSIVE)

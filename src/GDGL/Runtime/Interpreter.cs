@@ -357,7 +357,7 @@ public class Interpreter
             ObjectType.Character
         );
 
-        symbol.Properties["name"] = ExecuteExpr(assignment.Name).ToString();
+        symbol.Properties["name"] = assignment.Name;
 
         Dispatch(
             CommandNames.Named,
@@ -552,18 +552,18 @@ public class Interpreter
         {
             case VariableNode variable: 
                 return ApplySign(
-                        single.Possitive,
+                        single.Positive,
                         RequireSymbol(variable.Target)?.Properties[variable.Property]
                         ?? throw new RuntimeException(
                             $"變數 {variable.Target} 未宣告 {variable.Property}"
                         )
                     );
             case LiteralNode literal:
-                return ApplySign(single.Possitive, literal.Value);
+                return ApplySign(single.Positive, literal.Value);
             case SingleExprNode node:
-                return ApplySign(single.Possitive, ApplyExprSingleValue(node));
+                return ApplySign(single.Positive, ApplyExprSingleValue(node));
             case BinaryExprNode binary:
-                return ApplySign(single.Possitive, ExecuteExpr(binary));
+                return ApplySign(single.Positive, ExecuteExpr(binary));
             default:
                 throw new RuntimeException(
                     $"{single.Value.GetType()} 不是合法型別"

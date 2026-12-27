@@ -5,7 +5,6 @@ using Superpower.Model;
 using Superpower.Parsers;
 
 using GDGL.Language.AST;
-using GDGL.Runtime;
 
 public class Parser
 {
@@ -118,13 +117,13 @@ public class Parser
                     Token.EqualTo(TokenType.MINUS)
                     .Select(_ => OPType.Sub)
                 );
-        var Mul =
+        /*var Mul =
             Token.EqualTo(TokenType.MULTIPLE)
                     .Select(_ => OPType.Mul)
                 .Or(
                     Token.EqualTo(TokenType.DIVIDE)
                     .Select(_ => OPType.Div)
-                );
+                );*/
         var Unary =
             Token.EqualTo(TokenType.PLUS)
                 .Select(_ => true)
@@ -133,15 +132,14 @@ public class Parser
                     .Select(_ => false)
                 );
 
-        ParenExprParser = 
-            from _ in Token.EqualTo(TokenType.LParen)
+        ParenExprParser =
+            from _ in Token.EqualTo(TokenType.LPAREN)
             from expr in Superpower.Parse.Ref(
-                    () => ExprParser?.Select(x => new SingleExprNode(true, x))
-                        ?? throw new RuntimeException(
-                                $"括號裡面不能為空"
-                            )
+                () => ExprParser!.Select(
+                    x => new SingleExprNode(true, x)
                 )
-            from __ in Token.EqualTo(TokenType.RParen)
+            )
+            from __ in Token.EqualTo(TokenType.RPAREN)
             select expr;
 
         var valueRefParser = 
@@ -153,35 +151,42 @@ public class Parser
             );
 
         var primaryExpr =
-            IntegerLiteralParser.Or(StringLiteralParser)
+            IntegerLiteralParser//.Or(StringLiteralParser)
                 .Select(x => (ExprNode)new SingleExprNode(true, x))
                 .Or(valueRefParser.Select(x => (ExprNode)new SingleExprNode(true, x)))
                 .Or(ParenExprParser.Select(x => (ExprNode)new SingleExprNode(true, x)));
 
         var UnaryExpr =
-            from ops in Unary.Many()
+            from op in Unary.Optional()
             from expr in primaryExpr
-            let positive = ops.Aggregate(
-                true,
-                (last, op) => op? last: !last
-            )
-            select (ExprNode)new SingleExprNode(positive, expr);
+            select new SingleExprNode(
+                    op.GetValueOrDefault(true), 
+                    expr
+                );
 
-        var Term =
-            Superpower.Parse.Chain(
-                Mul,
-                UnaryExpr,
-                (op, left, right) =>
-                    new BinaryExprNode(op, (SingleExprNode)right, left)
+
+
+       ExprParser =
+            from first in UnaryExpr
+            from rest in (from op in Add
+                        from right in UnaryExpr
+                        select (op, right)).Many()
+            select rest.Aggregate(
+                (ExprNode)first,
+                (left, item) =>
+                    new BinaryExprNode(item.op, left, item.right)
             );
 
-        ExprParser =
-            Superpower.Parse.Chain(
-                Add,
-                Term,
-                (op, left, right) =>
-                    new BinaryExprNode(op, (SingleExprNode)right, left)
-            );
+        /*ExprParser =
+            from first in Term
+            from rest in (from op in Add
+                        from right in Term
+                        select (op, right)).Many()
+            select rest.Aggregate(
+                first,
+                (left, item) =>
+                    new BinaryExprNode(item.op, item.right, left)
+            );*/
         
         Sentences = StringLiteralParser.AtLeastOnce();
 
@@ -284,10 +289,10 @@ public class Parser
             (
                 from target in IdentifierParser
                 from keyword in Token.EqualTo(TokenType.NAMED)
-                from name in ExprParser
+                from name in StringLiteralParser
                 select (ASTNode)new NameAssignmentNode(
                     target,
-                    name
+                    (string)name.Value
                 )
             );
 
