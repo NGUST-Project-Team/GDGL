@@ -89,12 +89,23 @@ public class Parser
             .Apply(Numerics.IntegerInt32);
 
         IntegerLiteralParser =
-            Token.EqualTo(TokenType.INTEGER)
-                .Apply(Numerics.IntegerInt32)
-                .Select(number => new LiteralNode(
+            (
+                from minus in Token.EqualTo(TokenType.MINUS)
+                from number in UIntegerLiteralParser
+                select new LiteralNode(
                     DataType.Integer,
-                    number
-                ));
+                    -number
+                )
+            )
+            .Or(
+                Token.EqualTo(TokenType.INTEGER)
+                    .Apply(Numerics.IntegerInt32)
+                    .Select(number => new LiteralNode(
+                        DataType.Integer,
+                        number
+                    )
+                )
+            );
 
         var Add = 
             Token.EqualTo(TokenType.PLUS)
@@ -131,8 +142,8 @@ public class Parser
             );
 
         var primaryExpr =
-            IntegerLiteralParser
-                .Select(x => new SingleExprNode(true, x))
+            UIntegerLiteralParser
+                .Select(x => new SingleExprNode(true, new LiteralNode(DataType.Integer, x)))
                 .Or(valueRefParser.Select(x => new SingleExprNode(true, x)))
                 .Or(ParenExprParser.Select(x => new SingleExprNode(true, x)));
 
