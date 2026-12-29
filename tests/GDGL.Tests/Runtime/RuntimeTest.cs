@@ -29,10 +29,8 @@ public class RuntimeTests
     {
         string input = """
             
-            // comment
             character ming
-            
-            ming's value is 0 // comment
+            ming's value is 0-(-10)
 
 
             ming named "小明"

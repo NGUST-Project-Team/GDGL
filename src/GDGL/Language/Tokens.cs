@@ -32,7 +32,12 @@ public enum TokenType
     INTEGER,
 
     // expr
+    PLUS,
     MINUS,
+
+    // ()
+    LPAREN,
+    RPAREN,
     
     NL, // new line
 }

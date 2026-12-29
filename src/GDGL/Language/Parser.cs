@@ -23,7 +23,7 @@ public class Parser
     readonly TokenListParser<TokenType, LiteralNode> IntegerLiteralParser;
 
     // 資料類型
-    readonly TokenListParser<TokenType, LiteralNode> ValueTypeParser;
+    //readonly TokenListParser<TokenType, LiteralNode> ValueTypeParser;
 
     // 句子
     readonly TokenListParser<TokenType, LiteralNode[]> Sentences;
@@ -39,6 +39,10 @@ public class Parser
 
     // 賦值
     readonly TokenListParser<TokenType, ASTNode> Assignment;
+
+    //運算式
+    readonly TokenListParser<TokenType, ExprNode> ExprParser; 
+    readonly TokenListParser<TokenType, SingleExprNode> ParenExprParser; //()
 
     // 分支
     readonly TokenListParser<TokenType, ASTNode> Branch;
@@ -103,9 +107,68 @@ public class Parser
                 )
             );
 
-        ValueTypeParser =
-            IntegerLiteralParser.Or(StringLiteralParser);
+        var Add = 
+            Token.EqualTo(TokenType.PLUS)
+                    .Select(_ => OPType.Add)
+                .Or(
+                    Token.EqualTo(TokenType.MINUS)
+                    .Select(_ => OPType.Sub)
+                );
 
+        var Unary =
+            Token.EqualTo(TokenType.PLUS)
+                .Select(_ => true)
+                .Or(
+                    Token.EqualTo(TokenType.MINUS)
+                    .Select(_ => false)
+                );
+
+        ParenExprParser =
+            from _ in Token.EqualTo(TokenType.LPAREN)
+            from expr in Superpower.Parse.Ref(
+                () => ExprParser!.Select(
+                    x => new SingleExprNode(true, x)
+                )
+            )
+            from __ in Token.EqualTo(TokenType.RPAREN)
+            select expr;
+
+        var valueRefParser = 
+            (
+                from target in IdentifierParser
+                from possessive in Token.EqualTo(TokenType.POSSESSIVE)
+                from property in IdentifierParser
+                select new VariableNode(target, property)
+            );
+
+        var primaryExpr =
+            UIntegerLiteralParser
+                .Select(x => new SingleExprNode(true, new LiteralNode(DataType.Integer, x)))
+                .Or(valueRefParser.Select(x => new SingleExprNode(true, x)))
+                .Or(ParenExprParser.Select(x => new SingleExprNode(true, x)));
+
+        var UnaryExpr =
+            from op in Unary.Optional()
+            from expr in primaryExpr
+            select new SingleExprNode(
+                    op.GetValueOrDefault(true), 
+                    expr
+                );
+
+
+
+       ExprParser =
+            from first in UnaryExpr
+            from rest in (from op in Add
+                        from right in primaryExpr
+                        select (op, right)).Many()
+            select rest.Aggregate(
+                (ExprNode)first,
+                (left, item) =>
+                    new BinaryExprNode(item.op, left, item.right)
+            );
+
+        
         Sentences = StringLiteralParser.AtLeastOnce();
 
         JumpTargetParser =
@@ -194,14 +257,11 @@ public class Parser
 
         TokenListParser<TokenType, ASTNode> valueAssignment =
             (
-                from target in IdentifierParser
-                from possessive in Token.EqualTo(TokenType.POSSESSIVE)
-                from property in IdentifierParser
+                from target in valueRefParser
                 from keyword in Token.EqualTo(TokenType.IS)
-                from value in ValueTypeParser
+                from value in ExprParser
                 select (ASTNode)new AssignmentNode(
                     target,
-                    property,
                     value
                 )
             );
