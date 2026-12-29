@@ -141,6 +141,7 @@ op
 unary_expr
     : primary_expr
     | MINUS primary_expr
+    ;
 
 primary_expr
     : INTEGER
