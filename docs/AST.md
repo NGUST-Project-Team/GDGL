@@ -34,6 +34,7 @@ flowchart TD
     stmt -->|OR| dclr
     stmt -->|OR| assign
     stmt -->|OR| branch
+    stmt -->|OR| cond
 ```
 
 ### 子圖
@@ -144,11 +145,11 @@ flowchart TD
         value_type
     end
     
-    value_type -->|OR| expr
+    value_type -->|OR| add_expr
     value_type -->|OR| STRING
     
     subgraph value_type_group[" "]
-        expr
+        add_expr
         STRING
     end
     style value_type_group fill:transparent,stroke:transparent
@@ -179,33 +180,111 @@ flowchart TD
     choose_args --> choose_args_row1["choose_args_row"]
 ```
 
-expr
+cond
 ```mermaid
 flowchart TD
-    expr -->|OR| unary_expr
-    expr -->|OR| expr_row
-    
+    cond --> IF1["IF"]
+    cond --> expr_cond["bool_expr"]
+    cond --> nls_cond["nls"]
+    cond --> stmts_cond["stmts"]
+    cond --> opt_else_ifs
+    cond --> opt_else
+    cond --> END_KW["END"]
+    cond --> IF2["IF"]
+
+    opt_else_ifs -->|OR| E_elif["ε"]
+    opt_else_ifs -->|OR| else_if_row
+
+    else_if_row --> else_if
+    else_if_row --> opt_else_ifs1["opt_else_ifs"]
+
+    else_if --> ELSE1["ELSE"]
+    else_if --> IF3["IF"]
+    else_if --> expr_elif["bool_expr"]
+    else_if --> nls_elif["nls"]
+    else_if --> stmts_elif["stmts"]
+
+    opt_else -->|OR| E_else["ε"]
+    opt_else -->|OR| else_branch
+
+    else_branch --> ELSE2["ELSE"]
+    else_branch --> nls_else["nls"]
+    else_branch --> stmts_else["stmts"]
+```
+
+bool_expr
+```mermaid
+flowchart TD
+    bool_expr -->|OR| and_expr
+    bool_expr -->|OR| or_expr_row
+
+    or_expr_row --> bool_expr_l["bool_expr"]
+    or_expr_row --> OR_OP["OR"]
+    or_expr_row --> and_expr_r["and_expr"]
+
+    and_expr -->|OR| not_expr
+    and_expr -->|OR| and_expr_row
+
+    and_expr_row --> and_expr_l["and_expr"]
+    and_expr_row --> AND_OP["AND"]
+    and_expr_row --> not_expr_r["not_expr"]
+```
+
+not_expr
+```mermaid
+flowchart TD
+    not_expr -->|OR| bool_primary
+    not_expr -->|OR| not_expr_row
+
+    not_expr_row --> NOT_OP["NOT"]
+    not_expr_row --> not_expr1["not_expr"]
+
+    bool_primary -->|OR| cmp_expr_row
+    bool_primary -->|OR| bool_paren_expr
+
+    bool_paren_expr --> LPAREN1["LPAREN"]
+    bool_paren_expr --> bool_expr1["bool_expr"]
+    bool_paren_expr --> RPAREN1["RPAREN"]
+
+    cmp_expr_row --> add_expr_l["add_expr"]
+    cmp_expr_row --> cmp_op
+    cmp_expr_row --> add_expr_r["add_expr"]
+
+    cmp_op -->|OR| EQ
+    cmp_op -->|OR| NE
+    cmp_op -->|OR| GT
+    cmp_op -->|OR| LT
+    cmp_op -->|OR| GE
+    cmp_op -->|OR| LE
+```
+
+add_expr
+```mermaid
+flowchart TD
+    add_expr -->|OR| unary_expr
+    add_expr -->|OR| add_expr_row
+
+    add_expr_row --> add_expr1["add_expr"]
+    add_expr_row --> add_op
+    add_expr_row --> primary_expr1["primary_expr"]
+
+    add_op -->|OR| PLUS
+    add_op -->|OR| MINUS
+
     unary_expr -->|OR| primary_expr
     unary_expr -->|OR| minus_primary_expr
-    
+
     minus_primary_expr --> MINUS1["MINUS"]
     minus_primary_expr --> primary_expr2["primary_expr"]
-    
-    primary_expr --> |OR| INTEGER3["INTEGER"]
-    primary_expr --> |OR| paren_expr
-    primary_expr --> |OR| value_ref
-    
+
+    primary_expr -->|OR| INTEGER3["INTEGER"]
+    primary_expr -->|OR| paren_expr
+    primary_expr -->|OR| value_ref
+
     paren_expr --> LPAREN
-    paren_expr --> expr1["expr"]
+    paren_expr --> add_expr2["add_expr"]
     paren_expr --> RPAREN
-    
-    expr_row --> expr2["expr"]
-    expr_row --> op
-    expr_row --> primary_expr1["primary_expr"]
-    
-    op -->|OR| PLUS
-    op -->|OR| MINUS
-    
+
     value_ref --> ID10["IDENTIFIER"]
     value_ref --> POSSESSIVE0["POSSESSIVE"]
     value_ref --> ID11["IDENTIFIER"]

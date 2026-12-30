@@ -23,6 +23,7 @@ stmt
     | dclr
     | assign
     | branch
+    | cond
     ;
 
 func
@@ -96,7 +97,7 @@ name_assign
     ;
 
 value_type
-    : expr
+    : add_expr
     | STRING
     ;
 
@@ -128,12 +129,67 @@ opt_jump
     |
     ;
 
-expr
-    : unary_expr
-    | expr op primary_expr
+cond
+    : IF bool_expr nls stmts opt_else_ifs opt_else END IF
     ;
 
-op
+opt_else_ifs
+    :
+    | else_if opt_else_ifs
+    ;
+
+else_if
+    : ELSE IF bool_expr nls stmts
+    ;
+
+opt_else
+    :
+    | else_branch
+    ;
+
+else_branch
+    : ELSE nls stmts
+    ;
+
+bool_expr
+    : and_expr
+    | bool_expr OR and_expr
+    ;
+
+and_expr
+    : not_expr
+    | and_expr AND not_expr
+    ;
+
+not_expr
+    : bool_primary
+    | NOT not_expr
+    ;
+
+bool_primary
+    : cmp_expr_row
+    | LPAREN bool_expr RPAREN
+    ;
+
+cmp_expr_row
+    : add_expr cmp_op add_expr
+    ;
+
+cmp_op
+    : EQ
+    | NE
+    | GT
+    | LT
+    | GE
+    | LE
+    ;
+
+add_expr
+    : unary_expr
+    | add_expr add_op primary_expr
+    ;
+
+add_op
     : PLUS
     | MINUS
     ;
@@ -146,7 +202,7 @@ unary_expr
 primary_expr
     : INTEGER
     | value_ref
-    | LPAREN expr RPAREN
+    | LPAREN add_expr RPAREN
     ;
 
 // first IDENTIFIER must be CHARACTER
